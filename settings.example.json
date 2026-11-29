@@ -1,0 +1,8 @@
+{
+  "_readme": "Copy this file to settings.json and replace the placeholder values with your own. Lists may be empty.",
+  "owner_names": ["OwnerFirstName", "OwnerLastName", "OwnerNickname"],
+  "assistant_names": ["AssistantName", "SecondAssistantName"],
+  "extra_guard_terms": ["custom guard name"],
+  "extra_secret_terms": ["custom secret name"],
+  "protected_hosts": ["yourbank.example"]
+}

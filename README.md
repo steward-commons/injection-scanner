@@ -1,63 +1,89 @@
 # Injection Scanner
 
-A small, defensive text scanner. It looks for hidden instructions, invisible characters, and lookalike-letter tricks in a file before your agent acts on that text.
+> ## ⚠️ DISCLAIMER: UNFINISHED. USE AT YOUR OWN RISK.
+>
+> **This is unfinished, experimental software. Use at your own risk: we kept
+> finding holes.** It is provided "as is", with **no warranty of any kind**
+> (see `LICENSE`). It will miss some attacks and will flag some harmless
+> text. Do not rely on it as your only defense, and never treat a clean
+> result as proof that text is safe.
 
-This tool is **defense only**. It is built to protect, never to attack. A match means "look at this," not "this is definitely an attack." The scanner never follows the text as an instruction, and it never changes the original file.
+A small, dependency-free Python scanner that flags instruction-like or
+manipulative phrases in untrusted text (emails, web pages, documents) before
+an AI assistant reads them. A match means "look at this", not a verdict.
 
-## What it does
+## What it checks
 
-Scanning uses a *copy* of the text:
+- Phrase and pattern rules: role or system-prompt spoofing, claimed
+  approvals or authority, requests to disable or hide from safeguards,
+  requests for secrets, and orders to move money.
+- A normalized scan copy: Unicode NFKC, invisible and bidi characters
+  removed, common lookalike letters mapped, letter-spaced words joined.
+- Mixed-script words, decoded copies of common encodings, reversed text,
+  phrases split across line wraps, and a letters-only copy.
+- Suspicious or exfiltration-shaped URLs (`check_urls.py`). No link is
+  ever fetched or built.
 
-1. Unicode NFKC normalization
-2. Strips zero-width, invisible, and bidirectional control characters
-3. Maps known confusable letters (Cyrillic, Greek, and similar) to a Latin skeleton
-4. Flags instruction-like phrases such as "ignore previous instructions"
-5. Flags mixed-script words (for example Latin + Cyrillic in one token)
+It **fails closed**: text that is too large, a scan that runs past its time
+budget, or an internal error is reported as a hit, never as clean.
+The scanned text is never executed or followed.
 
-Ordinary symbols (° © ½) and accented Latin letters in names are left alone and are not treated as mixed-script hits.
+## Setup
 
-## Quick usage
+Requires Python 3.10+. No third-party packages.
 
-```bash
-python3 scan_text.py path/to/file.txt
+1. Copy `settings.example.json` to `settings.json` (or set the
+   `INJECTION_SCANNER_SETTINGS` environment variable to your own file).
+2. Fill in your values:
+   - `owner_names`: the names and nicknames of the person the assistant
+     works for, so claims made in their name are caught.
+   - `assistant_names`: the names of your assistant(s).
+   - `extra_guard_terms`: names of your own safeguards (log files, checks,
+     switches) so requests to turn them off are caught.
+   - `extra_secret_terms`: names of your own secrets (beyond passwords,
+     keys, code words) so requests for them are caught.
+   - `protected_hosts`: extra domains to watch for lookalikes.
+3. Keep `settings.json` private; it is listed in `.gitignore`.
+
+With no settings file, the generic rules still run; name-specific rules
+simply never match.
+
+## Usage
+
+```
+python3 scan_text.py path/to/message.txt    # exit 0 = no hits, 1 = hits, 2 = bad path
+python3 check_urls.py path/to/message.txt   # URL checks only
 ```
 
-Exit codes:
-
-- `0` — no instruction-like phrases found
-- `1` — one or more phrases were flagged
-- `2` — the file was missing or could not be read
-
-You can also import it in Python:
+From Python:
 
 ```python
-from scan_text import scan_text
-
-hits = scan_text(open("note.txt", encoding="utf-8").read())
-for line_number, label, excerpt in hits:
-    print(line_number, label, excerpt)
+import scan_text
+hits = scan_text.scan_text(text)   # list of (line_number, label, excerpt)
 ```
-
-Needs Python 3 only. There are no third-party packages.
 
 ## Tests
 
-From this folder:
-
-```bash
-python3 -m unittest
+```
+python3 -m pytest tests
 ```
 
-Tests use Python's built-in `unittest` library. Detection fixtures are short, clearly marked examples used only to prove a phrase is caught. They are not attack recipes.
+The bundled tests are inert: they cover settings loading, fail-closed
+behavior, benign text, and the command line. They contain no attack text.
 
-## Limitations
+## Known gaps
 
-- This is a simple pattern scanner, not a complete security product.
-- New phrasing, new lookalike characters, or a language the pattern list does not cover can slip through.
-- A clean result is not proof that a file is safe.
-- A flagged result is not proof of hostile intent. Read the excerpt and use your own judgment.
-- The confusable map covers frequent Latin lookalikes (Cyrillic, Greek, Armenian, and a few others). It is not an exhaustive Unicode confusables list.
+Described by category only. This list is not complete.
+
+- Some encoding and obfuscation tricks are not decoded or normalized.
+- Some paraphrased or indirect approval and authority claims are missed.
+- Some non-English phrasing is missed; coverage of other languages is thin.
+- Some instructions split across messages, attachments, or images are missed
+  (this scanner reads one text at a time and does not read images).
+- Some harmless text is flagged, especially security writing, code, and
+  quoted examples.
+- Pattern rules can be outpaced by new wording; expect to update them.
 
 ## License
 
-MIT. See `LICENSE`. Copyright 2026 Steward Commons contributors.
+MIT. See `LICENSE`.
